@@ -897,7 +897,7 @@ function vStats(){
     ${m.status==="done"?`<div class="row"><button data-act="reopen" data-id="${m.id}">Riapri l'ultimo set</button></div>`:""}</div>`;
   }else{const w=ms.filter(m=>m.status==="done"),v=w.filter(m=>{const[a,b]=setsWon(m);return a>b}).length;
     h+=`<div class="card"><b>${esc(team(db.opt.team).name)}</b> · ${ms.length} partite scoutizzate · ${v} vinte, ${w.length-v} perse${ms.length>w.length?", "+(ms.length-w.length)+" in corso":""}</div>`}
-  h+=`<div class="row"><button class="pri" data-act="coach">📤 Report per l'allenatore</button><button data-act="wa">📋 Copia per WhatsApp</button><button data-act="csvSt">⬇ Statistiche CSV</button><button data-act="csvEv">⬇ Azioni CSV</button><button data-act="print">🖨 Stampa / PDF</button></div>`;
+  h+=`<div class="row"><button class="pri" data-act="coach">📄 Report PDF per l'allenatore</button><button data-act="wa">📋 Copia per WhatsApp</button><button data-act="csvSt">⬇ Statistiche CSV</button><button data-act="csvEv">⬇ Azioni CSV</button><button data-act="print">🖨 Stampa</button></div>`;
   h+=statsBody(ms,season?0:ui.statsSet);
   return h;
 }
@@ -1001,7 +1001,7 @@ function athleteCardLine(p,role){
   if(f.att.n)bits.push(`attacco ${pct(f.att["#"],f.att.n)} punto, eff. ${effAtt(f.att)}`);
   if(f.ric.n)bits.push(`ricezione ${pct(posF(f.ric),f.ric.n)} positiva`);
   if(f.bat.n)bits.push(`${f.bat["#"]} ace, ${f.bat["="]} err. battuta`);
-  if(f.muro["#"])bits.push(`${f.muro["#"]} muri`);
+  if(f.muro["#"])bits.push(`${f.muro["#"]} ${f.muro["#"]===1?"muro":"muri"}`);
   if(role==="P"&&f.alz.n)bits.push(`alzata ${pct(posF(f.alz),f.alz.n)} positiva`);
   if(role==="L"&&f.dif.n)bits.push(`difesa ${pct(f.dif["#"]+f.dif["+"]+f.dif["!"],f.dif.n)} buona`);
   return bits.join(" · ");
@@ -1039,14 +1039,14 @@ function vAthletes(){
   const ms=seasonMatches(),tm=team(db.opt.team);
   const roster=new Map();for(const p of tm.players)roster.set(p.id,p);for(const m of ms)for(const p of m.roster)if(!roster.has(p.id))roster.set(p.id,p);
   if(ui.athlete&&roster.has(ui.athlete)){const p=roster.get(ui.athlete);
-    return`<div class="row" style="margin-top:6px"><button data-act="athBack">← Tutte le atlete</button><button data-act="coach">📤 Report per l'allenatore</button></div>
+    return`<div class="row" style="margin-top:6px"><button data-act="athBack">← Tutte le atlete</button><button data-act="coach">📄 Report PDF per l'allenatore</button></div>
     <h2>${p.num?"#"+esc(p.num)+" ":""}${esc(p.name)} <span class="badge">${ROLE[p.role]}</span>${p.cap?' <span class="badge">capitano</span>':""}</h2>
     <p class="note" style="margin-top:-4px">${esc(tm.name)} · ${ms.length} partite scoutizzate in totale</p>${athleteDetail(p.id,ms,roster)}`}
   const st=computeStats(ms,0);
   const order=["P","S","O","C","L"];
   const ids=[...roster.keys()].sort((a,b)=>order.indexOf(roster.get(a).role)-order.indexOf(roster.get(b).role)||((st.P[b]||{pts:0}).pts-(st.P[a]||{pts:0}).pts));
   let h=`<h2>Atlete · ${esc(tm.name)}</h2><p class="note" style="margin-top:-4px">Tutti i risultati raccolti nelle ${ms.length} partite scoutizzate. Tocca un'atleta per vedere il dettaglio.</p>
-  <div class="row"><button class="pri" data-act="coach">📤 Report per l'allenatore</button></div>`;
+  <div class="row"><button class="pri" data-act="coach">📄 Report PDF per l'allenatore</button></div>`;
   let lastR="";
   for(const id of ids){const p=roster.get(id);if(p.role!==lastR){h+=`<div class="grp">${ROLEP[p.role]}</div>`;lastR=p.role}
     const n=ms.filter(m=>m.roster.some(x=>x.id===id)&&played(m,id)).length;
@@ -1054,31 +1054,136 @@ function vAthletes(){
   return h;
 }
 
-/* ============ report per l'allenatore (file .html autonomo) ============ */
-function coachReportHTML(){
-  const ms=seasonMatches(),tm=team(db.opt.team);
+/* ============ report PDF per l'allenatore (nessuna libreria esterna) ============ */
+const HW=[278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584];
+const HWB=[278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584];
+const ACC={"à":"a","á":"a","è":"e","é":"e","ì":"i","í":"i","ò":"o","ó":"o","ù":"u","ú":"u","À":"A","È":"E","É":"E","Ì":"I","Ò":"O","Ù":"U"};
+function pdfText(s){/* porta il testo in WinAnsi */
+  return String(s??"").replace(/[−–—]/g,"-").replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/…/g,"...").replace(/●/g,"*").replace(/[→›]/g,">").replace(/[↺↻↶⇄]/g,"")
+    .replace(/[\u{1F000}-\u{1FFFF}☀-➿️‍]/gu,"").split("").map(c=>c.charCodeAt(0)<256?c:"?").join("")}
+function tw(s,size,bold){const W=bold?HWB:HW;let w=0;for(const c of pdfText(s)){const k=c.charCodeAt(0);const b=ACC[c]?ACC[c].charCodeAt(0):k;w+=(b>=32&&b<=126?W[b-32]:b===183?278:b===176?400:556)}return w*size/1000}
+const hex=c=>{const n=parseInt(c.slice(1),16);return[(n>>16&255)/255,(n>>8&255)/255,(n&255)/255].map(v=>v.toFixed(3)).join(" ")};
+class PDFDoc{
+  constructor(){this.W=595.28;this.H=841.89;this.M=36;this.pages=[];this.newPage()}
+  newPage(){this.ops=[];this.pages.push(this.ops);this.y=this.M;this.pageNo=this.pages.length}
+  need(h){if(this.y+h>this.H-this.M-14){this.newPage();return true}return false}
+  Y(y){return(this.H-y).toFixed(2)}
+  text(x,y,s,size=9,o={}){const t=pdfText(s).replace(/[\\()]/g,"\\$&");let xx=x;if(o.align==="right")xx=x-tw(s,size,o.bold);else if(o.align==="center")xx=x-tw(s,size,o.bold)/2;
+    this.ops.push(`BT /${o.bold?"F2":"F1"} ${size} Tf ${hex(o.color||"#14212a")} rg ${xx.toFixed(2)} ${this.Y(y)} Td (${t}) Tj ET`)}
+  fit(s,size,bold,max){s=pdfText(s);if(tw(s,size,bold)<=max)return s;while(s.length>1&&tw(s+"...",size,bold)>max)s=s.slice(0,-1);return s+"..."}
+  rect(x,y,w,h,fill,stroke){this.ops.push(`${fill?hex(fill)+" rg ":""}${stroke?hex(stroke)+" RG 0.6 w ":""}${x.toFixed(2)} ${(this.H-y-h).toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)} re ${fill&&stroke?"B":fill?"f":"S"}`)}
+  line(x1,y1,x2,y2,color="#d9e1e6",w=0.6,dash){this.ops.push(`${hex(color)} RG ${w} w ${dash?"[2 2] 0 d ":""}${x1.toFixed(2)} ${this.Y(y1)} m ${x2.toFixed(2)} ${this.Y(y2)} l S${dash?" [] 0 d":""}`)}
+  poly(pts,color,w=1.4){if(pts.length<2)return;this.ops.push(`${hex(color)} RG ${w} w 1 j `+pts.map((p,i)=>`${p[0].toFixed(2)} ${this.Y(p[1])} ${i?"l":"m"}`).join(" ")+" S")}
+  h1(s){this.need(30);this.text(this.M,this.y+18,s,17,{bold:true});this.y+=28}
+  h2(s){this.need(40);this.y+=6;this.rect(this.M,this.y,this.W-2*this.M,18,"#0b5d7a");this.text(this.M+6,this.y+12.5,s,10.5,{bold:true,color:"#ffffff"});this.y+=24}
+  h3(s){this.need(30);this.text(this.M,this.y+10,s,10,{bold:true});this.y+=15}
+  para(s,size=8.5,color="#5b6b76"){const max=this.W-2*this.M;const words=pdfText(s).split(" ");let line="";const lines=[];for(const w of words){const t=line?line+" "+w:w;if(tw(t,size)>max){lines.push(line);line=w}else line=t}if(line)lines.push(line);
+    for(const l of lines){this.need(size+3);this.text(this.M,this.y+size,l,size,{color});this.y+=size+3}this.y+=3}
+  kpis(items){const n=items.length,gap=6,w=(this.W-2*this.M-gap*(n-1))/n,h=40;this.need(h+6);items.forEach(([l,v,s],i)=>{const x=this.M+i*(w+gap);this.rect(x,this.y,w,h,"#eef2f5");this.text(x+6,this.y+11,this.fit(l,7,false,w-10),7,{color:"#5b6b76"});this.text(x+6,this.y+26,this.fit(v,13,true,w-10),13,{bold:true});if(s)this.text(x+6,this.y+35.5,this.fit(s,6.5,false,w-10),6.5,{color:"#5b6b76"})});this.y+=h+8}
+  /* cols: [{h,w,a:"l"|"r"}]; rows: array di array; opt.tot = indice riga totale */
+  table(cols,rows,opt={}){
+    const x0=opt.x??this.M,size=opt.size||7.5,rh=size+5.5,total=cols.reduce((a,c)=>a+c.w,0),sc=(opt.width??(this.W-2*this.M))/total;
+    const hdr=()=>{if(opt.group){let x=x0,ci=0;for(const[g,span]of opt.group){const w=cols.slice(ci,ci+span).reduce((a,c)=>a+c.w*sc,0);if(g){this.text(x+w/2,this.y+7,g,6.5,{bold:true,align:"center",color:"#0b5d7a"});this.line(x+2,this.y+9,x+w-2,this.y+9,"#0b5d7a",0.5)}x+=w;ci+=span}this.y+=11}
+      let x=x0;for(const c of cols){const w=c.w*sc;this.text(c.a==="l"?x+3:x+w-3,this.y+size,this.fit(c.h,size-1,true,w-4),size-1,{bold:true,color:"#5b6b76",align:c.a==="l"?"left":"right"});x+=w}this.y+=rh-1;this.line(x0,this.y,x0+total*sc,this.y,"#9aa8b1",0.8)};
+    this.need(rh*2+10);hdr();
+    rows.forEach((r,ri)=>{if(this.need(rh))hdr();const isT=opt.tot===ri||(opt.totLast&&ri===rows.length-1);if(isT)this.rect(x0,this.y,total*sc,rh,"#eef2f5");else if(ri%2)this.rect(x0,this.y,total*sc,rh,"#f7f9fa");
+      let x=x0;r.forEach((v,i)=>{const c=cols[i],w=c.w*sc;const s=this.fit(v,size,isT||c.b,w-5);const col=typeof v==="string"&&/^[+]\d/.test(v)?"#22764a":typeof v==="string"&&/^-\d/.test(v)&&c.sign?"#b3261e":"#14212a";
+        this.text(c.a==="l"?x+3:x+w-3,this.y+size+1.5,s,size,{bold:isT||c.b,align:c.a==="l"?"left":"right",color:col});x+=w});this.y+=rh;this.line(x0,this.y,x0+total*sc,this.y)});
+    this.y+=8;
+  }
+  chart(x,y,w,h,pts,label){/* pts: differenze punto per punto */
+    this.rect(x,y,w,h,null,"#d9e1e6");this.text(x+5,y+10,label,7.5,{bold:true});
+    const px=x+22,pw=w-28,py=y+16,ph=h-22,max=Math.max(3,...pts.map(Math.abs));const X=i=>px+pw*i/Math.max(1,pts.length-1),Yv=d=>py+ph*(max-d)/(2*max);
+    this.line(px,Yv(0),px+pw,Yv(0),"#93a4af",0.5,true);this.text(x+19,Yv(max)+3,"+"+max,6,{align:"right",color:"#5b6b76"});this.text(x+19,Yv(0)+2,"0",6,{align:"right",color:"#5b6b76"});this.text(x+19,Yv(-max)+1,"-"+max,6,{align:"right",color:"#5b6b76"});
+    this.poly(pts.map((d,i)=>[X(i),Yv(d)]),"#0b5d7a",1.2);
+  }
+  footer(t){this.pages.forEach((ops,i)=>{ops.push(`BT /F1 7 Tf ${hex("#93a4af")} rg ${this.M} 18 Td (${pdfText(t).replace(/[\\()]/g,"\\$&")}) Tj ET`);const s=`Pagina ${i+1} di ${this.pages.length}`;ops.push(`BT /F1 7 Tf ${hex("#93a4af")} rg ${(this.W-this.M-tw(s,7)).toFixed(2)} 18 Td (${s}) Tj ET`)})}
+  output(){
+    const objs=[];const add=s=>{objs.push(s);return objs.length};
+    const f1=add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>"),f2=add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>");
+    const pagesId=add(null),kids=[];
+    for(const ops of this.pages){const c=ops.join("\n");const cid=add(`<< /Length ${c.length} >>\nstream\n${c}\nendstream`);kids.push(add(`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${this.W} ${this.H}] /Resources << /Font << /F1 ${f1} 0 R /F2 ${f2} 0 R >> >> /Contents ${cid} 0 R >>`))}
+    objs[pagesId-1]=`<< /Type /Pages /Kids [${kids.map(k=>k+" 0 R").join(" ")}] /Count ${kids.length} >>`;
+    const cat=add(`<< /Type /Catalog /Pages ${pagesId} 0 R >>`);
+    let out="%PDF-1.4\n%\xE2\xE3\xCF\xD3\n";const offs=[];
+    objs.forEach((o,i)=>{offs.push(out.length);out+=`${i+1} 0 obj\n${o}\nendobj\n`});
+    const xref=out.length;out+=`xref\n0 ${objs.length+1}\n0000000000 65535 f \n`+offs.map(o=>String(o).padStart(10,"0")+" 00000 n \n").join("")+`trailer\n<< /Size ${objs.length+1} /Root ${cat} 0 R >>\nstartxref\n${xref}\n%%EOF`;
+    const b=new Uint8Array(out.length);for(let i=0;i<out.length;i++)b[i]=out.charCodeAt(i)&255;return b;
+  }
+}
+
+function pdfPlayersTable(d,ms,st){
+  const roster=new Map();for(const m of ms)for(const p of m.roster)roster.set(p.id,p);
+  const order=["P","S","O","C","L"];const ids=[...roster.keys()].filter(id=>st.P[id]).sort((a,b)=>order.indexOf(roster.get(a).role)-order.indexOf(roster.get(b).role));
+  if(!ids.length){d.para("Nessuna azione registrata.");return}
+  const cols=[{h:"Giocatrice",w:92,a:"l"},{h:"Punti",w:26,b:1},{h:"Err.",w:22},{h:"Saldo",w:26,sign:1},{h:"Tot",w:20},{h:"Ace",w:20},{h:"Err",w:20},{h:"Tot",w:20},{h:"Pos%",w:27},{h:"Prf%",w:27},{h:"Err",w:20},{h:"Tot",w:20},{h:"Pt",w:20},{h:"Err",w:20},{h:"Mur",w:20},{h:"Eff%",w:27},{h:"Pt",w:20},{h:"Tocchi",w:28},{h:"Dif",w:20},{h:"Pos%",w:27}];
+  const row=(name,p)=>{const f=p.f,s=p.pts-p.err;return[name,p.pts,p.err,(s>0?"+":"")+s,f.bat.n,f.bat["#"],f.bat["="],f.ric.n,pct(posF(f.ric),f.ric.n),pct(f.ric["#"],f.ric.n),f.ric["="],f.att.n,f.att["#"],f.att["="],f.att["/"],effAtt(f.att),f.muro["#"],f.muro["+"]+f.muro["!"]+f.muro["-"],f.dif.n,pct(f.dif["#"]+f.dif["+"]+f.dif["!"],f.dif.n)]};
+  const tot={f:Object.fromEntries(FORDER.map(f=>[f,sumF(ids.map(id=>st.P[id].f[f]))])),pts:ids.reduce((a,id)=>a+st.P[id].pts,0),err:ids.reduce((a,id)=>a+st.P[id].err,0)};
+  d.table(cols,[...ids.map(id=>{const p=roster.get(id);return row((p.num?p.num+" ":"")+p.name+" ("+p.role+")",st.P[id])}),row("Squadra",tot)],{totLast:true,group:[["",1],["Punti",3],["Battuta",3],["Ricezione",4],["Attacco",5],["Muro",2],["Difesa",2]]});
+  d.para("Pos% = # e + sul totale. Prf% = ricezioni perfette. Eff% attacco = (punti - errori - murati) / totale. Err. = punti regalati (errori e falli).",7);
+}
+function pdfTeamBlocks(d,st){
+  const T=st.T,att=T.f.att,ric=T.f.ric,bat=T.f.bat,pf=Object.values(T.pf).reduce((a,b)=>a+b,0),pl=Object.values(T.pl).reduce((a,b)=>a+b,0);
+  d.kpis([["Punti fatti / subiti",pf+" / "+pl],["Cambio palla",pct(T.so[0],T.so[1]),T.so[0]+" su "+T.so[1]],["Break point",pct(T.bp[0],T.bp[1]),T.bp[0]+" su "+T.bp[1]],["Attacco eff.",effAtt(att),att["#"]+" punti su "+att.n],["Ricezione pos.",pct(posF(ric),ric.n),ric.n+" ricezioni"],["Battuta",bat["#"]+" ace / "+bat["="]+" err",bat.n+" battute"]]);
+}
+function pdfPointsRot(d,st){
+  const T=st.T,half=(d.W-2*d.M-12)/2,y0=d.y;
+  const L=[["Attacco",T.pf.att],["Muro",T.pf.muro],["Ace",T.pf.ace],["Errori avversari",T.pf.opp],["Penalità avversarie",T.pf.sanz]].filter(x=>x[1]);
+  const Lp=[["Errori in battuta",T.pl.bat],["Errori in ricezione",T.pl.ric],["Errori d'attacco e murati",T.pl.att],["Errori a muro",T.pl.muro],["Errori in difesa/free",T.pl.dif+T.pl.free],["Errori d'alzata",T.pl.alz],["Falli",T.pl.fallo],["Punti avversari",T.pl.opp],["Penalità nostre",T.pl.sanz]].filter(x=>x[1]);
+  const tf=L.reduce((a,x)=>a+x[1],0),tl=Lp.reduce((a,x)=>a+x[1],0);
+  d.need(14*(Math.max(L.length,Lp.length)+3));const yy=d.y;
+  d.table([{h:"Come facciamo punto",w:120,a:"l"},{h:"Punti",w:40},{h:"%",w:40}],[...L.map(([l,v])=>[l,v,pct(v,tf)]),["Totale",tf,""]],{width:half,totLast:true});const y1=d.y;d.y=yy;
+  d.table([{h:"Come lo regaliamo/subiamo",w:120,a:"l"},{h:"Punti",w:40},{h:"%",w:40}],[...Lp.map(([l,v])=>[l,v,pct(v,tl)]),["Totale",tl,""]],{width:half,x:d.M+half+12,totLast:true});d.y=Math.max(d.y,y1);
+  d.h3("Rotazioni");
+  d.table([{h:"Rotazione",w:60,a:"l"},{h:"Fatti",w:40},{h:"Subiti",w:40},{h:"Saldo",w:40,sign:1},{h:"Cambio palla",w:70},{h:"%",w:40},{h:"Break point",w:70},{h:"%",w:40}],[1,6,5,4,3,2].map(i=>{const r=st.R[i],s=r.f-r.s;return["P"+i,r.f,r.s,(s>0?"+":"")+s,r.soW+"/"+r.soT,pct(r.soW,r.soT),r.bpW+"/"+r.bpT,pct(r.bpW,r.bpT)]}));
+  d.h3("Attacco dopo ricezione (K1) e in contrattacco (K2)");
+  const ar=(l,F)=>[l,F.n,F["#"],F["="],F["/"],pct(F["#"],F.n),effAtt(F)];
+  d.table([{h:"",w:110,a:"l"},{h:"Tot",w:40},{h:"Punti",w:40},{h:"Errori",w:40},{h:"Murati",w:40},{h:"Pt%",w:40},{h:"Eff%",w:40}],[ar("Dopo ricezione (K1)",st.K[1]),ar("Contrattacco (K2)",st.K[2])]);
+}
+function pdfMatch(d,m){
+  const[a,b]=setsWon(m),st=computeStats([m],0);
+  d.h2(`${m.teamName||team(m.team).name} - ${m.opp}   ${a}-${b}`);
+  d.para(`${fmtDate(m.date)}${m.time?" ore "+m.time:""} · ${m.home==="trasferta"?"in trasferta":"in casa"}${m.venue?" · "+m.venue:""}${m.comp?" · "+m.comp:""} · set ${m.sets.filter(s=>s.done).map(s=>s.fin.noi+"-"+s.fin.loro).join(", ")||"in corso"}`,9,"#14212a");
+  pdfTeamBlocks(d,st);d.h3("Giocatrici");pdfPlayersTable(d,[m],st);d.h3("Punti fatti e subiti");pdfPointsRot(d,st);
+  const sets=m.sets.map((_,i)=>i+1).filter(s=>m.sets[s-1].start);
+  if(sets.length){d.h3("Andamento del punteggio (vantaggio + / svantaggio -)");const w=(d.W-2*d.M-8)/2,h=80;
+    for(let i=0;i<sets.length;i+=2){d.need(h+8);for(let j=0;j<2&&i+j<sets.length;j++){const s=sets[i+j],S=replaySet(m,s);const pts=[0];for(const e of S.evs)if(e._pt)pts.push(e._sa[0]-e._sa[1]);d.chart(d.M+j*(w+8),d.y,w,h,pts,`${s}° set  ${S.sc.noi}-${S.sc.loro}`)}d.y+=h+8}}
+}
+function pdfAthlete(d,id,ms,roster,st){
+  const p=roster.get(id),rows=athleteRows(id,ms),P=st.P[id];
+  d.need(70);d.y+=4;
+  d.rect(d.M,d.y,d.W-2*d.M,20,"#eef2f5");d.text(d.M+6,d.y+13.5,`${p.num?"#"+p.num+"  ":""}${p.name}`,11,{bold:true});
+  d.text(d.W-d.M-6,d.y+13.5,`${ROLE[p.role]} · ${rows.length} ${rows.length===1?"partita":"partite"} · ${P?P.pts:0} punti`,8.5,{align:"right",color:"#5b6b76"});d.y+=24;
+  if(!P){d.para("Nessuna azione registrata.");return}
+  d.para(athleteCardLine(P,p.role).replace(/<[^>]+>/g,""),8.5,"#14212a");
+  const fr=FORDER.filter(f=>P.f[f].n);
+  d.table([{h:"Fondamentale",w:80,a:"l"},{h:"Tot",w:30},...VALS.map(v=>({h:v==="-"?"-":v,w:26})),{h:"Pos%",w:36},{h:"Eff%",w:36}],fr.map(f=>{const F=P.f[f];return[FD[f].l,F.n,...VALS.map(v=>F[v]||""),pct(posF(F),F.n),f==="att"?effAtt(F):F.n?Math.round((F["#"]+F["+"]-F["/"]-F["="])/F.n*100)+"%":"-"]}),{size:7});
+  if(rows.length>1)d.table([{h:"Partita",w:130,a:"l"},{h:"Punti",w:30,b:1},{h:"Err.",w:28},{h:"Att",w:28},{h:"Pt",w:24},{h:"Eff%",w:34},{h:"Ric",w:28},{h:"Pos%",w:34},{h:"Ace",w:26},{h:"Err batt.",w:36},{h:"Muri",w:28}],rows.map(({m,p:q})=>{const[a,b]=setsWon(m);const f=q?q.f:null;return[`${fmtDate(m.date)} ${m.opp} (${a}-${b})`,...(f?[q.pts,q.err,f.att.n,f.att["#"],effAtt(f.att),f.ric.n,pct(posF(f.ric),f.ric.n),f.bat["#"],f.bat["="],f.muro["#"]]:["-","","","","","","","","",""])]}),{size:7});
+}
+function buildCoachPDF(focus){
+  const ms=seasonMatches(),tm=team(db.opt.team),d=new PDFDoc();
   const roster=new Map();for(const p of tm.players)roster.set(p.id,p);for(const m of ms)for(const p of m.roster)if(!roster.has(p.id))roster.set(p.id,p);
-  const last=[...ms].reverse()[0];
-  const css=[...document.querySelectorAll("style")].map(s=>s.textContent).join("\n");
-  const order=["P","S","O","C","L"],st=computeStats(ms,0);
-  const ids=[...roster.keys()].filter(id=>ms.some(m=>played(m,id))).sort((a,b)=>order.indexOf(roster.get(a).role)-order.indexOf(roster.get(b).role)||((st.P[b]||{pts:0}).pts-(st.P[a]||{pts:0}).pts));
-  const res=m=>{const[a,b]=setsWon(m);return`${a}-${b}`};
-  let body=`<header class="wrap" style="padding-top:14px"><h1>${esc(tm.name)} · report scout</h1><p class="note">${esc(tm.cat||"")} · aggiornato al ${fmtDate(today())} · ${ms.length} partite</p>
-  <nav class="rtabs"><a href="#atlete">Atlete</a>${last?`<a href="#ultima">Ultima partita</a>`:""}<a href="#partite">Partite</a><a href="#stagione">Stagione</a></nav></header><main class="wrap">`;
-  body+=`<section id="atlete"><h2>Atlete</h2><p class="note">Tocca un nome per aprire tutti i suoi numeri.</p>${ids.map(id=>{const p=roster.get(id);return`<details class="card ath"><summary><span class="num">${esc(p.num||ini(p.name))}</span><span class="info"><b>${esc(p.name)}</b> <span class="badge">${ROLE[p.role]}</span><small>${athleteCardLine(st.P[id],p.role)}</small></span></summary>${athleteDetail(id,ms,roster)}</details>`}).join("")}</section>`;
-  if(last)body+=`<section id="ultima"><h2>Ultima partita: ${esc(last.opp)} ${res(last)}</h2><p class="note">${fmtDate(last.date)} · ${last.home==="trasferta"?"in trasferta":"in casa"} · set ${last.sets.filter(s=>s.done).map(s=>s.fin.noi+"-"+s.fin.loro).join(", ")}</p>${statsBody([last],0)}</section>`;
-  body+=`<section id="partite"><h2>Partite</h2>${[...ms].reverse().map(m=>`<details class="card"><summary><b>${fmtDate(m.date)} · ${esc(m.opp)} ${res(m)}</b> <small class="note">${m.sets.filter(s=>s.done).map(s=>s.fin.noi+"-"+s.fin.loro).join(", ")}</small></summary>${m===last?`<p class="note">È l'ultima partita: i dettagli sono nella sezione sopra.</p>`:statsBody([m],0)}</details>`).join("")}</section>`;
-  body+=`<section id="stagione"><h2>Stagione</h2>${ms.length?statsBody(ms,0):`<p class="note">Nessuna partita.</p>`}</section></main>`;
-  return`<!DOCTYPE html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Report scout ${esc(tm.name)} ${fmtDate(today())}</title><style>${css}
-body{padding-bottom:30px}.rtabs{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 4px;position:sticky;top:0}.rtabs a{padding:8px 12px;border-radius:99px;background:var(--chip);color:var(--ink);text-decoration:none;font-weight:600;font-size:.9rem}
-details>summary{cursor:pointer;list-style:none}details>summary::-webkit-details-marker{display:none}details.card>summary::after{content:" ▾";color:var(--mut)}details[open].card>summary::after{content:" ▴"}
-details.ath>summary{display:flex;gap:10px;align-items:center}section{padding-bottom:8px}</style></head><body>${body}</body></html>`;
+  const m=focus||[...ms].reverse()[0];
+  d.h1(`${tm.name} · report scout`);d.para(`${tm.cat||""} · creato il ${fmtDate(today())} · ${ms.length} ${ms.length===1?"partita scoutizzata":"partite scoutizzate"}. Contenuto: ${m?"la partita, ":""}le schede delle atlete e i totali della stagione.`,9);
+  if(m)pdfMatch(d,m);
+  if(ms.length){const st=computeStats(ms,0);const order=["P","S","O","C","L"];
+    const ids=[...roster.keys()].filter(id=>ms.some(x=>played(x,id))).sort((a,b)=>order.indexOf(roster.get(a).role)-order.indexOf(roster.get(b).role)||((st.P[b]||{pts:0}).pts-(st.P[a]||{pts:0}).pts));
+    d.newPage();d.h2("Schede delle atlete · stagione");for(const id of ids)pdfAthlete(d,id,ms,roster,st);
+    if(ms.length>1){d.newPage();d.h2(`Stagione · ${ms.length} partite`);
+      d.table([{h:"Data",w:60,a:"l"},{h:"Avversaria",w:150,a:"l"},{h:"Campo",w:60,a:"l"},{h:"Risultato",w:50},{h:"Set",w:160,a:"l"}],ms.map(x=>{const[a,b]=setsWon(x);return[fmtDate(x.date),x.opp,x.home,a+"-"+b,x.sets.filter(s=>s.done).map(s=>s.fin.noi+"-"+s.fin.loro).join(", ")]}));
+      pdfTeamBlocks(d,st);d.h3("Giocatrici");pdfPlayersTable(d,ms,st);d.h3("Punti fatti e subiti");pdfPointsRot(d,st)}}
+  d.footer(`${tm.name} · Scout PavCo · ${fmtDate(today())}`);
+  return d.output();
 }
 async function sendCoach(){
-  const html=coachReportHTML(),tm=team(db.opt.team),name=`report-scout-${tm.name.replace(/\W+/g,"_")}-${today()}.html`;
-  try{const file=new File([html],name,{type:"text/html"});
-    if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:"Report scout "+tm.name,text:"Report scout aggiornato: aprilo con un tocco."});toast("Report condiviso");return}}catch(e){if(e&&e.name==="AbortError")return}
-  download(name,html,"text/html");toast("Report salvato in Download: invialo all'allenatore su WhatsApp o via email");
+  const focus=ui.view==="stats"&&ui.statsScope!=="season"?statsMatches()[0]:null;
+  if(!seasonMatches().length&&!focus){toast("Non ci sono ancora partite da mettere nel report");return}
+  const bytes=buildCoachPDF(focus),tm=team(db.opt.team);
+  const name=`report-scout-${tm.name.replace(/\W+/g,"_")}-${focus?focus.date+"-"+focus.opp.replace(/\W+/g,"_"):today()}.pdf`;
+  try{const file=new File([bytes],name,{type:"application/pdf"});
+    if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:"Report scout "+tm.name});toast("Report condiviso");return}}catch(e){if(e&&e.name==="AbortError")return}
+  const blob=new Blob([bytes],{type:"application/pdf"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},800);
+  toast("Report PDF salvato in Download: invialo all'allenatore su WhatsApp o via email");
 }
 /* ============ versione installabile (PWA) ============ */
 const STANDALONE=window.matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
